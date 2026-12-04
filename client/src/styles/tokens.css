@@ -1,0 +1,115 @@
+/* Design tokens. Dark is the default; [data-theme='light'] overrides colours only. */
+:root,
+[data-theme='dark'] {
+  color-scheme: dark;
+  /* Graphite canvas; the sidebar sits a step darker so the conversation gets the light. */
+  --bg: #141518;
+  --bg-sidebar: #0f1012;
+  --surface: #1b1c20;
+  --surface-2: #222328;
+  --surface-3: #2a2c32;
+  --border: #25272c;
+  --border-strong: #33353c;
+  --text: #ececee;
+  --text-2: #b4b6bd;
+  --text-3: #8b8e96;
+  --accent: #5cc8a1;
+  --accent-strong: #4dbb94;
+  --accent-text: #04211a;
+  --accent-soft: rgb(92 200 161 / 0.12);
+  --danger: #f2836b;
+  --danger-soft: rgb(242 131 107 / 0.1);
+  --warn: #e9be6a;
+  --warn-soft: rgb(233 190 106 / 0.1);
+  --focus: #8ce3c4;
+  --user-bubble: #24262b;
+  --code-bg: #101114;
+  --scrim: rgb(0 0 0 / 0.55);
+  --shadow-pop: 0 12px 32px rgb(0 0 0 / 0.45), 0 0 0 1px var(--border-strong);
+  --shadow-composer: 0 0 0 1px var(--border-strong);
+  --shadow-composer-focus: 0 0 0 1px #4a4d55;
+
+  /* syntax */
+  --hl-keyword: #c49cf2;
+  --hl-string: #9fd88a;
+  --hl-number: #f0b070;
+  --hl-comment: #6f737c;
+  --hl-function: #7cc4f8;
+  --hl-type: #f2d27a;
+  --hl-attr: #8fd3e8;
+}
+
+[data-theme='light'] {
+  color-scheme: light;
+  --bg: #fcfcfb;
+  --bg-sidebar: #f4f4f2;
+  --surface: #ffffff;
+  --surface-2: #f1f1ee;
+  --surface-3: #e7e7e3;
+  --border: #e6e5e0;
+  --border-strong: #d4d3cd;
+  --text: #1a1b1d;
+  --text-2: #4b4e55;
+  --text-3: #6b6e75;
+  --accent: #0e7556;
+  --accent-strong: #0e7556;
+  --accent-text: #ffffff;
+  --accent-soft: rgb(14 117 86 / 0.08);
+  --danger: #b4321c;
+  --danger-soft: rgb(180 50 28 / 0.07);
+  --warn: #8a5a00;
+  --warn-soft: rgb(196 140 20 / 0.12);
+  --focus: #0e7556;
+  --user-bubble: #efefeb;
+  --code-bg: #f7f7f5;
+  --scrim: rgb(20 20 20 / 0.32);
+  --shadow-pop: 0 10px 28px rgb(0 0 0 / 0.12), 0 0 0 1px var(--border);
+  --shadow-composer: 0 0 0 1px var(--border-strong), 0 2px 6px rgb(0 0 0 / 0.04), 0 8px 24px rgb(0 0 0 / 0.04);
+  --shadow-composer-focus: 0 0 0 1px #b9b8b1, 0 2px 6px rgb(0 0 0 / 0.05), 0 8px 24px rgb(0 0 0 / 0.06);
+
+  --hl-keyword: #7a3eb8;
+  --hl-string: #2f7a1f;
+  --hl-number: #a5520c;
+  --hl-comment: #7a7d84;
+  --hl-function: #1d5fa8;
+  --hl-type: #8a6400;
+  --hl-attr: #0d6b80;
+}
+
+:root {
+  /* The platform's own UI face: no web-font download, no CSP exception, and it matches the OS. */
+  --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', 'JetBrains Mono', 'Cascadia Code', Menlo, Consolas, monospace;
+
+  /* Type scale: 12 / 13 / 14 / 16 / 18 / 22 / 28 */
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-base: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.375rem;
+  --text-2xl: 1.75rem;
+  --leading-prose: 1.7;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+
+  --radius-sm: 6px;
+  --radius: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 22px;
+
+  --sidebar-w: 272px;
+  /* 680px of prose at 16px is about 72 characters a line. */
+  --prose: 680px;
+  --gutter: 40px;
+  --column: calc(var(--prose) + var(--gutter));
+  --header-h: 52px;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
