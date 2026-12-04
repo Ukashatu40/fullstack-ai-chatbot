@@ -1,0 +1,5 @@
+# Direct dependencies, pinned to the versions the test suite ran against, so
+# production builds are reproducible. Upgrade deliberately and re-run the tests.
+redis==8.2.0
+python-dotenv==1.2.2
+httpx==0.29.0
