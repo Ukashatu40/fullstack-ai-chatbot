@@ -21,3 +21,5 @@ dist/
 test-results/
 playwright-report/
 .claude
+evals/results
+references/
