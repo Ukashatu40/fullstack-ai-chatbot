@@ -1,36 +1,28 @@
 import os
-from dotenv import load_dotenv
-import json
+from urllib.parse import quote
 
-load_dotenv()
+import redis.asyncio as redis_async
 
-try:
-    import redis.asyncio as redis_async
-except ImportError as exc:
-    raise ImportError(
-        "The server Redis client requires 'redis.asyncio'. "
-        "Install it in the server environment with: pip install redis>=4.5.0"
-    ) from exc
 
-class Redis():
-    def __init__(self):
-        """initialize connection"""
-        self.REDIS_URL = os.environ['REDIS_URL']
-        self.REDIS_PASSWORD = os.environ.get('REDIS_PASSWORD')
-        self.REDIS_USER = os.environ.get('REDIS_USER')
-        self.REDIS_HOST = os.environ.get('REDIS_HOST')
-        self.REDIS_PORT = int(os.environ.get('REDIS_PORT', 6379))
-        
-        if self.REDIS_URL and self.REDIS_URL.startswith(('redis://', 'rediss://')):
-            self.connection_url = self.REDIS_URL
-        else:
-            self.connection_url = f"redis://{self.REDIS_USER}:{self.REDIS_PASSWORD}@{self.REDIS_URL}"
+def build_redis_url() -> str:
+    """Build a Redis connection URL from the environment.
 
-    async def create_connection(self):
-        self.connection = redis_async.from_url(
-            self.connection_url, db=0)
-        return self.connection
+    REDIS_URL may be a full URL (redis://user:pass@host:port/db or rediss://...)
+    or a bare host:port, in which case REDIS_USER / REDIS_PASSWORD are added.
+    """
+    url = os.environ.get("REDIS_URL", "redis://localhost:6379")
+    if url.startswith(("redis://", "rediss://")):
+        return url
 
-    async def create_rejson_connection(self):
-        """Create async Redis connection for JSON operations."""
-        return await self.create_connection()
+    user = os.environ.get("REDIS_USER") or ""
+    password = os.environ.get("REDIS_PASSWORD") or ""
+    if user or password:
+        return f"redis://{quote(user, safe='')}:{quote(password, safe='')}@{url}"
+    return f"redis://{url}"
+
+
+def create_redis(url: str | None = None) -> redis_async.Redis:
+    # socket_timeout=None: stream reads block for several seconds by design.
+    return redis_async.from_url(
+        url or build_redis_url(), decode_responses=True,
+        socket_timeout=None, socket_connect_timeout=10, health_check_interval=30)
