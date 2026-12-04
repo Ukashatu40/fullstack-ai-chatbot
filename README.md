@@ -1,75 +1,138 @@
-# Build a Fullstack AI Chatbot with Redis, React, FastAPI and GPT
+# Tessel: a full-stack AI chat assistant
 
-- Featured on FreeCodeCamp: https://www.freecodecamp.org/news/how-to-build-an-ai-chatbot-with-redis-python-and-gpt/
-- Article Wiki: https://github.com/stephensanwo/fullstack-ai-chatbot/wiki
-- Follow Full Series: https://blog.stephensanwo.dev/series/build-ai-chatbot
-- Subscribe to new technical tutorials: https://blog.stephensanwo.dev
+Tessel is a chat assistant built with FastAPI, Redis, a Python worker and React.
+It uses `openai/gpt-oss-20b` on Groq by default. Any OpenAI-compatible chat
+completions API works.
 
-Created: July 02, 2022
-Author: Stephen Sanwo
+It is built to be honest about a small model. It shows which model is
+answering and what it can and cannot do, records measured usage and timing on
+every reply, and makes no claims of browsing, file reading or memory that it
+does not have.
 
-<hr/>
+```
+React client ──HTTP + SSE──▶ FastAPI API ──XADD jobs──▶ Redis ◀──XREADGROUP── Worker ──▶ LLM provider
+                                  │  (owns persistence)      ▲   gen:<id> event streams   │
+                                  └───────── reads events ───┘◀───────── XADD ────────────┘
+```
 
-In order to build a working full-stack application, there are so many moving parts to think about. And you'll need to make many decisions that will be critical to the success of your app.
+- **API** (`server/`): sessions, conversations, validation, rate limits,
+  context selection and persistence. It streams replies to the browser as
+  Server-Sent Events and supervises each generation through pickup, stall
+  and deadline timeouts.
+- **Worker** (`worker/`): stateless. It takes jobs from a Redis Stream,
+  calls the model with timeouts, retries (before the first token only) and
+  cancellation, and writes events back.
+- **Client** (`client/`): React 19 + TypeScript + Vite. It provides a
+  date-grouped history with search, rename, delete and export; streaming
+  Markdown with highlighted code; stop, regenerate, edit-and-resend and
+  retry; and light/dark themes with a mobile drawer.
 
-For example, what language will you use and what platform will you deploy on? Are you going to deploy a containerised software on a server, or make use of serverless functions to handle the backend? Do you plan to use third-party APIs to handle complex parts of your application, like authentication or payments? Where do you store the data?
+Design notes and decisions are in `docs/`:
 
-In addition to all this, you'll also need to think about the user interface, design and usability of your application, and much more.
+| Document | Contents |
+|---|---|
+| `product-audit.md` | What the original app did, and its gaps |
+| `architecture-review.md` | Old and new architecture, Redis key model, decisions |
+| `ai-model-capability-review.md` | Verified facts about the model and the provider limits |
+| `ai-evaluation-strategy.md` | Eval dataset, measured baseline-vs-current results |
+| `implementation-roadmap.md` | What was built, and what was deferred and why |
+| `production-readiness-audit.md` | Final audit: issues found and fixed, what is verified, what blocks a public launch |
+| `final-report.md` | Summary, verification results, known limitations |
 
-This is why complex large applications require a multifunctional development team collaborating to build the app.
+## Run locally
 
-One of the best ways to learn how to develop full stack applications is to build projects that cover the end-to-end development process. You'll go through designing the architecture, developing the API services, developing the user interface, and finally deploying your application.
+Requirements: Docker (for Redis), Python 3.11+, Node 20+.
 
-So this tutorial will take you through the process of building an AI chatbot to help you learn these concepts in depth.
+```bash
+# 1. Redis 8 (includes RedisJSON). Data persists in a Docker volume.
+docker compose up -d redis
 
-Some of the topics we will cover include:
+# 2. API on http://127.0.0.1:3500
+cd server
+python3 -m venv env && env/bin/pip install -r requirements-dev.txt
+cp .env.example .env
+env/bin/python main.py
 
-- How to build APIs with Python, FastAPI, and WebSockets
-- How to build real-time systems with Redis
-- How to build a chat User Interface with React
+# 3. Worker (new terminal). Put your key in worker/.env, never in code.
+cd worker
+python3 -m venv env && env/bin/pip install -r requirements-dev.txt
+cp .env.example .env            # set GROQ_API_KEY
+env/bin/python main.py
 
-**Important Note:**
-This is an intermediate full stack software development project that requires some basic Python and JavaScript knowledge.
+# 4. Client on http://localhost:5173 (new terminal). /api is proxied to :3500.
+cd client
+npm install
+npm run dev
+```
 
-I've carefully divided the project into sections to ensure that you can easily select the phase that is important to you in case you do not wish to code the full application.
+No API key? Start the worker with `LLM_PROVIDER=mock env/bin/python main.py`.
+It returns canned test replies, and the UI labels it "Mock model (testing
+only)". The mock understands markers such as `[mock:slow]`, `[mock:error]`
+and `[mock:ratelimit]` for trying the stop and error states by hand.
 
-You can download the full repository on [My Github here](https://github.com/stephensanwo/fullstack-ai-chatbot).
+## Tests and checks
 
-### Application Architecture <a name="application-architecture"></a>
+Run each command from its own directory.
 
-Sketching out a solution architecture gives you a high-level overview of your application, the tools you intend to use, and how the components will communicate with each other.
+```bash
+# server/ and worker/: they use real Redis (server db 15, worker db 13) and never call the model
+env/bin/pytest -q
 
-I have drawn up a simple architecture below using [draw.io](http://draw.io):
+# repo root: Python lint
+server/env/bin/ruff check server worker evals
 
-![full-stack-chatbot-architecture.svg](https://github.com/stephensanwo/fullstack-ai-chatbot/blob/master/docs/full-stack-chatbot-architecture.drawio.svg)
+# client/
+npm run typecheck
+npm run lint
+npm test                # Vitest unit and component tests
+npm run build
+npx playwright install chromium   # once
+npm run test:e2e        # full stack on ports 3610/5180, Redis db 12, mock provider
+```
 
-Let's go over the various parts of the architecture in more detail:
+Model-quality evals call the real model and are run by hand. See
+`docs/ai-evaluation-strategy.md`:
 
-### Client/User Interface
+```bash
+server/env/bin/python evals/run_eval.py run --variant current --seeds 7 11
+```
 
-We will use React version 18 to build the user interface. The Chat UI will communicate with the backend via WebSockets.
+## Deploy with Docker
 
-### GPT-J-6B and Huggingface Inference API
+```bash
+export GROQ_API_KEY=...          # or put it in a root .env file (git-ignored)
+docker compose --profile app up -d --build
+# open http://localhost:8080
+```
 
-GPT-J-6B is a generative language model which was trained with 6 Billion parameters and performs closely with OpenAI's GPT-3 on some tasks.
+This runs Redis (AOF persistence on a volume), the API, the worker and nginx.
+nginx serves the built client with a strict Content-Security-Policy and
+proxies `/api` with buffering off, so streaming works. To scale, run more
+worker replicas: jobs are shared through a consumer group.
 
-I have chosen to use GPT-J-6B because it is an open-source model and doesn’t require paid tokens for simple use cases.
+Before exposing it to the internet, put TLS in front of port 8080, set
+`CORS_ORIGINS` to your real origin if the client is hosted elsewhere, and
+narrow `FORWARDED_ALLOW_IPS` to your proxy. See the production checklist in
+`docs/final-report.md`.
 
-Huggingface also provides us with an on-demand API to connect with this model pretty much free of charge. You can read more about [GPT-J-6B](https://huggingface.co/EleutherAI/gpt-j-6B?text=My+name+is+Teven+and+I+am) and [Hugging Face Inference API](https://huggingface.co/inference-api).
+## Configuration
 
-### Redis
+Server (`server/.env.example`): `REDIS_URL`, `CORS_ORIGINS`, `APP_ENV`, plus
+optional limits (`MAX_MESSAGE_CHARS`, `CONTEXT_TOKEN_BUDGET`,
+`MAX_COMPLETION_TOKENS`, `RATE_LIMIT_*`, `RETENTION_DAYS`, …).
 
-When we send prompts to GPT, we need a way to store the prompts and easily retrieve the response. We will use Redis JSON to store the chat data and also use Redis Streams for handling the real-time communication with the huggingface inference API.
+Worker (`worker/.env.example`): `REDIS_URL`, `GROQ_API_KEY`, `GROQ_MODEL`,
+`GROQ_MODEL_URL`, `LLM_PROVIDER`, `WORKER_CONCURRENCY`.
 
-Redis is an in-memory key-value store that enables super-fast fetching and storing of JSON-like data. For this tutorial, we will use a managed free Redis storage provided by [Redis Enterprise](https://redis.info/3NBGJRT) for testing purposes.
+The defaults are sized for Groq's free tier on this model, which allows
+8,000 tokens per minute, 1,000 requests per day and 200,000 tokens per day.
+The daily token limit is the one you will hit first, and model-quality eval
+runs spend the same quota (use a separate key for them; see
+`docs/ai-evaluation-strategy.md`).
 
-### Web Sockets and the Chat API
+## Privacy
 
-To send messages between the client and server in real-time, we need to open a socket connection. This is because an HTTP connection will not be sufficient to ensure real-time bi-directional communication between the client and the server.
-
-We will be using FastAPI for the chat server, as it provides a fast and modern Python server for our use. [Check out the FastAPI documentation](https://fastapi.tiangolo.com/advanced/websockets/?h=web)) to learn more about WebSockets.
-
-Follow the full series here: https://blog.stephensanwo.dev/series/build-ai-chatbot
-
-Created: July 02, 2022
-Author: Stephen Sanwo
+Each browser gets a private workspace identified by a random access key.
+The key is stored only as a hash on the server. Conversations expire after
+90 days without activity, and "Delete workspace" in Settings removes
+everything at once. Logs record request metadata only, never message text.

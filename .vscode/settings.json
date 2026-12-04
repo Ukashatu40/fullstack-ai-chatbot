@@ -1,3 +1,4 @@
 {
-  "python.analysis.extraPaths": ["./server/src"]
+  "python.analysis.extraPaths": ["./server/src"],
+  "python.terminal.useEnvFile": true
 }

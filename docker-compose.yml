@@ -1,0 +1,66 @@
+# Development: `docker compose up -d redis`, then run the API, worker and
+# client from source (see README).
+#
+# Full stack: `docker compose --profile app up -d --build`, then open
+# http://localhost:8080. Needs GROQ_API_KEY in the environment or in a
+# root-level .env file (never committed), or LLM_PROVIDER=mock for canned replies.
+services:
+  redis:
+    image: redis:8
+    # Append-only file: conversations survive a restart.
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec"]
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis-data:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    profiles: ["app"]
+    build: ./server
+    environment:
+      APP_ENV: production
+      REDIS_URL: redis://redis:6379
+      CORS_ORIGINS: http://localhost:8080
+      FORWARDED_ALLOW_IPS: "*"   # only nginx can reach this port; narrow it in other setups
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:3500/api/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  worker:
+    profiles: ["app"]
+    build: ./worker
+    environment:
+      REDIS_URL: redis://redis:6379
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-20b}
+      LLM_PROVIDER: ${LLM_PROVIDER:-openai_compat}
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    stop_grace_period: 40s
+
+  web:
+    profiles: ["app"]
+    build: ./client
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8080}:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  redis-data:

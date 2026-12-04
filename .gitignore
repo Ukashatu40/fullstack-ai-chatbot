@@ -1,0 +1,23 @@
+# Secrets
+.env
+!.env.example
+
+# Python
+env/
+venv/
+.venv/
+__pycache__/
+*.pyc
+
+# Node
+node_modules/
+dist/
+
+# OS / tooling
+.DS_Store
+.ui-check/
+
+# Test output
+test-results/
+playwright-report/
+.claude

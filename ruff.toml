@@ -1,0 +1,12 @@
+line-length = 120
+target-version = "py311"
+extend-exclude = ["**/env", "client"]
+
+[lint]
+select = ["E", "F", "W", "I", "B", "UP", "ASYNC", "RUF"]
+ignore = ["RUF001", "RUF002", "RUF003", "B008"]  # typographic quotes in user copy; FastAPI Depends() defaults
+
+[lint.per-file-ignores]
+"server/src/prompts.py" = ["E501"]  # prompt text reads better unwrapped
+"worker/src/provider/mock.py" = ["E501"]  # Markdown fixture paragraphs
+"evals/variants.py" = ["E501"]  # candidate prompt text, same as prompts.py
