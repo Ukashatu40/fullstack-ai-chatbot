@@ -200,6 +200,8 @@ class Generations:
 
         await enforce(self.r, f"gen:{user.id}:m", self.settings.generations_per_minute, 60, "messages per minute")
         await enforce(self.r, f"gen:{user.id}:d", self.settings.generations_per_day, 86400, "messages per day")
+        await enforce(self.r, "gen:all:d", self.settings.generations_per_day_global, 86400, "messages per day",
+                      message="Tessel has used today's message allowance for everyone. Try again in {wait}.")
 
         gid = new_id()
         lock = conv_lock_key(cid)

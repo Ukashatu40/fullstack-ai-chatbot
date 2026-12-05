@@ -18,7 +18,7 @@ from src.config import Settings, load_settings
 from src.errors import install_error_handlers
 from src.generation import Generations
 from src.logging_setup import configure_logging, request_id_var
-from src.redis.config import create_redis
+from src.redis.config import create_redis, ensure_json_support
 from src.routes import conversations, generations, meta, session
 from src.store import Store
 
@@ -32,6 +32,8 @@ def create_app(settings: Settings | None = None, redis: Redis | None = None) -> 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         client = redis or create_redis(settings.redis_url)
+        if redis is None:
+            await ensure_json_support(client)
         app.state.settings = settings
         app.state.store = Store(client, settings)
         app.state.generations = Generations(client, app.state.store, settings)

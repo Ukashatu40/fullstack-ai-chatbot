@@ -48,6 +48,10 @@ class Settings:
     retention_days: int = 90
     generations_per_minute: int = 12
     generations_per_day: int = 500
+    # Messages per day across ALL users (0 = off). A public deployment shares
+    # one provider quota; this turns "quota used up" into a clear message
+    # instead of provider errors, and bounds what fake workspaces can spend.
+    generations_per_day_global: int = 0
     sessions_per_hour_per_ip: int = 20
 
     @property
@@ -76,5 +80,6 @@ def load_settings() -> Settings:
         retention_days=_int("RETENTION_DAYS", 90),
         generations_per_minute=_int("RATE_LIMIT_PER_MINUTE", 12),
         generations_per_day=_int("RATE_LIMIT_PER_DAY", 500),
+        generations_per_day_global=_int("RATE_LIMIT_GLOBAL_PER_DAY", 0),
         sessions_per_hour_per_ip=_int("RATE_LIMIT_SESSIONS_PER_HOUR", 20),
     )
