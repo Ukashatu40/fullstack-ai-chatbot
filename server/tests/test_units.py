@@ -123,3 +123,24 @@ def test_redis_url_accepts_host_port_with_credentials(monkeypatch):
     monkeypatch.setenv("REDIS_USER", "app")
     monkeypatch.setenv("REDIS_PASSWORD", "p@ss/word")
     assert load_settings().redis_url == "redis://app:p%40ss%2Fword@cache.internal:6380"
+
+
+async def test_startup_refuses_a_redis_without_json():
+    import pytest
+    from redis.exceptions import ResponseError
+    from src.redis.config import ensure_json_support
+
+    class NoJson:
+        async def execute_command(self, *args):
+            raise ResponseError("unknown command 'JSON.TYPE'")
+
+    with pytest.raises(RuntimeError, match="JSON"):
+        await ensure_json_support(NoJson())
+
+
+def test_redis_connection_cap_comes_from_the_environment(monkeypatch):
+    from src.redis.config import create_redis
+
+    monkeypatch.setenv("REDIS_MAX_CONNECTIONS", "7")
+    pool = create_redis("redis://localhost:6379/15").connection_pool
+    assert pool.max_connections == 7 and type(pool).__name__ == "BlockingConnectionPool"

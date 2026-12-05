@@ -171,3 +171,23 @@ async def test_meta_counts_only_workers_with_a_recent_heartbeat(client, redis):
     now = int(time.time() * 1000)
     await redis.zadd("workers:alive", {"fresh": now, "stale": now - 60_000})
     assert (await client.get("/api/meta")).json()["workers_online"] == 1
+
+
+async def test_app_wide_daily_cap_applies_across_users(redis, worker):
+    """A public deployment shares one model quota: the cap counts every user's messages."""
+    import httpx
+    from main import create_app
+
+    from .conftest import make_settings
+
+    app = create_app(make_settings(generations_per_day_global=2), redis=redis)
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
+            ada, bob = await new_user(c, "Ada"), await new_user(c, "Bob")
+            assert (await send(c, ada, await new_conversation(c, ada), "one"))[0] == 200
+            assert (await send(c, bob, await new_conversation(c, bob), "two"))[0] == 200
+            status, _, blocked = await send(c, ada, await new_conversation(c, ada), "three")
+    assert status == 429
+    error = blocked.json()["error"]
+    assert error["code"] == "rate_limited" and "everyone" in error["message"]
+    assert int(blocked.headers["Retry-After"]) > 0

@@ -12,6 +12,7 @@
 import asyncio
 import json
 import logging
+import os
 import time
 from contextlib import aclosing
 
@@ -22,7 +23,9 @@ from .provider.base import Provider, ProviderError
 
 log = logging.getLogger("worker.runner")
 
-FLUSH_INTERVAL_S = 0.03
+# How often streamed text is written to Redis. Raise it (e.g. 0.1) on a Redis
+# plan that limits operations per second.
+FLUSH_INTERVAL_S = float(os.environ.get("WORKER_FLUSH_INTERVAL_S", "0.03"))
 WATCH_INTERVAL_S = 0.05
 CANCEL_CHECK_EVERY = 5          # watcher ticks (= 250 ms)
 MAX_RETRY_WAIT_S = 8

@@ -115,6 +115,12 @@ Before exposing it to the internet, put TLS in front of port 8080, set
 narrow `FORWARDED_ALLOW_IPS` to your proxy. See the production checklist in
 `docs/final-report.md`.
 
+## Deploy for free (Render + Redis Cloud)
+
+`render.yaml` deploys the whole app as one free Render web service, with a
+free Redis Cloud database. Step-by-step setup, limits and caveats:
+[`docs/deploy-render.md`](docs/deploy-render.md).
+
 ## Configuration
 
 Server (`server/.env.example`): `REDIS_URL`, `CORS_ORIGINS`, `APP_ENV`, plus

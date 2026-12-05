@@ -1,0 +1,31 @@
+# Render Blueprint: one free web service running the web client (nginx), the
+# API and the worker. Setup steps: docs/deploy-render.md.
+services:
+  - type: web
+    name: tessel
+    runtime: docker
+    plan: free
+    region: virginia  # next to Redis Cloud's AWS us-east-1; change both together
+    dockerfilePath: ./deploy/render/Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    envVars:
+      # Secrets: Render asks for these when the Blueprint is created.
+      - key: REDIS_URL       # the database's public endpoint, host:port
+        sync: false
+      - key: REDIS_PASSWORD  # the database's default-user password
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      # Public demo limits: the whole app shares one free Groq quota.
+      - key: RATE_LIMIT_PER_MINUTE
+        value: "6"
+      - key: RATE_LIMIT_PER_DAY
+        value: "30"
+      - key: RATE_LIMIT_GLOBAL_PER_DAY
+        value: "150"
+      # Fit the free Redis Cloud database (30 MB, ~100 ops/s, 30 connections).
+      - key: RETENTION_DAYS
+        value: "14"
+      - key: WORKER_FLUSH_INTERVAL_S
+        value: "0.1"
