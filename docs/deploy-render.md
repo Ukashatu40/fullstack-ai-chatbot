@@ -89,13 +89,14 @@ Render dashboard.
   instead. Otherwise conversation data crosses the internet unencrypted
   between Render and Redis Cloud. That's acceptable for a demo, not for
   private data.
-- **Client IP.** Render's proxy appends the client's address to
-  `X-Forwarded-For` without removing what the client sent. The app trusts
-  only the last entry, which a client can't forge (tested locally with
-  Render-shaped headers; not verified on Render itself). If Render ever
-  appended an address of its own after the client's, all users would share
-  one IP for the workspace limit. Symptom: new visitors get "limit of 20
-  workspaces" errors.
+- **Client IP.** Render's `X-Forwarded-For` keeps whatever the client sent
+  and ends with a changing internal address (`fake, client, Cloudflare,
+  10.x`), so neither end can be trusted. Render's edge overwrites
+  `True-Client-IP` with the real client address. nginx passes that to the
+  API, which bases the per-IP workspace limit on it. This was observed on
+  Render, not taken from Render's documentation. A first version that used
+  the last `X-Forwarded-For` entry let all 22 forged requests through on the
+  live app.
 
 ## Verified locally before release
 
