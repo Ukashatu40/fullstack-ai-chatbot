@@ -93,10 +93,12 @@ Render dashboard.
   and ends with a changing internal address (`fake, client, Cloudflare,
   10.x`), so neither end can be trusted. Render's edge overwrites
   `True-Client-IP` with the real client address. nginx passes that to the
-  API, which bases the per-IP workspace limit on it. This was observed on
-  Render, not taken from Render's documentation. A first version that used
-  the last `X-Forwarded-For` entry let all 22 forged requests through on the
-  live app.
+  API, which bases the per-IP workspace limit on it. Render doesn't document
+  this, so it was tested on the live app (2026-12-05): with forged
+  `X-Forwarded-For` values, the limit held at 20. After that, a forged
+  `True-Client-IP`, alone or with a forged `X-Forwarded-For`, was still
+  refused. A first version that used the last `X-Forwarded-For` entry had
+  let all 22 forged requests through.
 
 ## Verified locally before release
 
